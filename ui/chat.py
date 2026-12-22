@@ -54,7 +54,9 @@ def _render_reply(i: int, r: dict, agent) -> None:
         def submit():
             replies = agent.offline.approve_and_submit() if hasattr(agent, "offline") else agent.approve_and_submit()
             _push(replies)
-            return case().submitted_ref
+            if any(reply.get("kind") == "submitted" for reply in replies):
+                return case().submitted_ref
+            return None
         render_application(r["package"], key=f"chat{i}", on_submit=submit)
 
 

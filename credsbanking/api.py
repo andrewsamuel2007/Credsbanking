@@ -107,7 +107,7 @@ class SubmitRequest(BaseModel):
     owner_approved: bool = Field(..., description="Must be true. Set only after the owner has read the draft "
                                                   "and pressed approve in your channel.")
     statement_is_sample: bool = Field(
-        False,
+        ...,
         description="True when transactions come from synthetic demo data. "
                     "Sample-data applications cannot be submitted."
     )
