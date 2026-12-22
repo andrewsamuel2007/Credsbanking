@@ -79,6 +79,20 @@ def test_submit_requires_owner_approval(client, txns):
     assert r.status_code == 422
 
 
+def test_submit_rejects_sample_statement(client, txns):
+    r = client.post(
+        "/v1/applications",
+        json={
+            "applicant": SUNITA,
+            "transactions": txns,
+            "owner_approved": True,
+            "statement_is_sample": True,
+        },
+    )
+    assert r.status_code == 422
+    assert "sample" in r.json()["detail"].lower()
+
+
 def test_submit_track_and_officer_flow(client, txns, monkeypatch):
     r = client.post("/v1/applications", json={"applicant": SUNITA, "transactions": txns,
                                               "documents_have": ["aadhaar", "pan"], "owner_approved": True})

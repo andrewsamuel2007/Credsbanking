@@ -221,5 +221,6 @@ def render_application(pkg, key: str, on_submit) -> None:
     ok = st.checkbox(u("approve_box"), key=f"ok_{key}")
     if st.button(u("approve_btn"), type="primary", disabled=not ok, key=f"send_{key}"):
         ref = on_submit()
-        st.session_state[sent_key] = ref
-        st.rerun()
+        if ref:
+            st.session_state[sent_key] = ref
+            st.rerun()
