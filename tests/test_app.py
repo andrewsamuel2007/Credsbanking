@@ -109,3 +109,42 @@ def test_officer_page_locks_with_pin(monkeypatch):
     at.text_input[0].input("2468")
     at.button[0].click().run()
     assert not at.exception and at.dataframe
+def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
+    def script():
+        import sys
+        from types import SimpleNamespace
+
+        import streamlit as st
+        sys.path.insert(0, ".")
+
+        st.session_state["lang"] = "en"
+        st.session_state["submission_calls"] = 0
+
+        class FakeAgent:
+            def approve_and_submit(self):
+                st.session_state["submission_calls"] += 1
+                return "CB-TEST"
+
+        from ui.chat import _render_reply
+
+        package = SimpleNamespace(
+            checklist=[],
+            draft_md="DEMO ONLY",
+            file_json="{}",
+            statement_is_sample=True,
+        )
+        reply = {"kind": "application", "package": package}
+
+        # Simulate the active case having since received a real statement.
+        _render_reply(0, reply, FakeAgent())
+
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(script).run()
+    assert not at.exception, at.exception
+
+    at.checkbox[0].check().run()
+    at.button[0].click().run()
+
+    assert at.session_state["submission_calls"] == 0
+    assert any("Submission blocked" in e.value for e in at.error)

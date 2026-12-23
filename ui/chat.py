@@ -52,6 +52,13 @@ def _render_reply(i: int, r: dict, agent) -> None:
             st.switch_page(st.session_state["_pages"]["track"])
     elif kind == "application" and r.get("package"):
         def submit():
+            if r["package"].statement_is_sample:
+                st.error(
+                    "Submission blocked: this application card uses synthetic sample "
+                    "bank transactions. Upload a real statement and generate a new "
+                    "application card before submitting."
+                )
+                return None
             replies = agent.offline.approve_and_submit() if hasattr(agent, "offline") else agent.approve_and_submit()
             _push(replies)
             if any(reply.get("kind") == "submitted" for reply in replies):
