@@ -54,6 +54,8 @@ def build_package(
 ) -> LoanPackage:
     a = analyze(applicant, txns, "en")
     have = set(have or set())
+    if statement_is_sample:
+        have.discard("bank_statement")
     checklist = document_checklist(applicant, have, a.plan)
 
     draft = draft_application(

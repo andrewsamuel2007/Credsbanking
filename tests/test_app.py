@@ -148,3 +148,72 @@ def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
 
     assert at.session_state["submission_calls"] == 0
     assert any("Submission blocked" in e.value for e in at.error)
+@pytest.mark.parametrize("change", ["applicant", "transactions"])
+def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
+    def script(change):
+        import sys
+        from types import SimpleNamespace
+
+        import streamlit as st
+        sys.path.insert(0, ".")
+
+        from datetime import date
+
+        from credsbanking.agent.offline import CaseState
+        from credsbanking.models import Applicant, Transaction
+        from ui.chat import _push, _render_reply
+
+        st.session_state["lang"] = "en"
+        st.session_state["chat"] = []
+        st.session_state["submission_calls"] = 0
+
+        class FakeAgent:
+            def approve_and_submit(self):
+                st.session_state["submission_calls"] += 1
+                return "CB-TEST"
+
+        c = CaseState(
+            applicant=Applicant(business_name="Original Business"),
+            txns=[
+                Transaction(
+                    date=date(2026, 12, 1),
+                    description="Customer payment",
+                    amount=1000.0,
+                    direction="CR",
+                    mode="UPI",
+                )
+            ],
+            statement_name="statement.csv",
+            statement_is_sample=False,
+            have_docs={"aadhaar"},
+        )
+        st.session_state.case = c
+
+        package = SimpleNamespace(
+            checklist=[],
+            draft_md="Application",
+            file_json="{}",
+            statement_is_sample=False,
+        )
+        c.package = package
+
+        _push([{"kind": "application"}])
+        reply = st.session_state.chat[0]["reply"]
+
+        if change == "applicant":
+            c.applicant.business_name = "Changed Business"
+        else:
+            c.txns[0].amount = 2000.0
+
+        _render_reply(0, reply, FakeAgent())
+
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_function(script, args=(change,)).run()
+    assert not at.exception, at.exception
+
+    at.checkbox[0].check().run()
+    at.button[0].click().run()
+
+    assert at.session_state["submission_calls"] == 0
+    assert any("Submission blocked" in e.value for e in at.error)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 import streamlit as st
 
 from credsbanking.agent.claude_agent import ClaudeAgent
@@ -30,6 +32,13 @@ def _push(replies: list) -> None:
             r["amount"] = c.applicant.loan_amount
         if r["kind"] == "application":
             r["package"] = c.package
+            r["case_snapshot"] = copy.deepcopy((
+                c.applicant,
+                c.txns,
+                c.statement_name,
+                c.statement_is_sample,
+                c.have_docs,
+            ))
         st.session_state.chat.append({"role": "assistant", "reply": r})
 
 
@@ -57,6 +66,21 @@ def _render_reply(i: int, r: dict, agent) -> None:
                     "Submission blocked: this application card uses synthetic sample "
                     "bank transactions. Upload a real statement and generate a new "
                     "application card before submitting."
+                )
+                return None
+            c = case()
+            snapshot = r.get("case_snapshot")
+            current_snapshot = (
+                c.applicant,
+                c.txns,
+                c.statement_name,
+                c.statement_is_sample,
+                c.have_docs,
+            )
+            if c.statement_is_sample or snapshot is None or snapshot != current_snapshot:
+                st.error(
+                    "Submission blocked: your details or statement changed after this "
+                    "application card was made. Generate a new application card."
                 )
                 return None
             replies = agent.offline.approve_and_submit() if hasattr(agent, "offline") else agent.approve_and_submit()
