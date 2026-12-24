@@ -98,7 +98,7 @@ def draft_application(applicant: Applicant, profile: CashFlowProfile, score: Rea
         (
             "## 4. Cash-flow summary (ILLUSTRATIVE SAMPLE DATA)"
             if statement_is_sample
-            else "## 4. Cash-flow summary (from bank statement)"
+            else "## 4. Cash-flow summary (from supplied transactions, not verified)"
         ),
         f"- **Period:** {profile.start} to {profile.end} ({profile.months} months)",
         f"- **Average monthly income:** {_inr(profile.avg_monthly_inflow)}",
@@ -142,6 +142,7 @@ def loan_file_json(applicant: Applicant, profile: CashFlowProfile, score: Readin
         "generated_by": "Credsbanking prototype",
         "generated_on": date.today().isoformat(),
         "statement_is_sample": statement_is_sample,
+        "statement_provenance": "sample" if statement_is_sample else "unverified",
         "applicant": {k: v for k, v in asdict(applicant).items()
                       if k not in {"gender", "social_category"}},  # shared only where a scheme needs it
         "cash_flow": asdict(profile),

@@ -24,3 +24,19 @@ def test_sample_statement_is_not_counted_as_a_held_document():
     assert sample.checklist == without.checklist
     assert sample.checklist != not_sample.checklist
     assert documents == {"aadhaar", "bank_statement"}  # the caller's set is unchanged
+
+
+def test_exports_never_claim_verification():
+    import json
+
+    applicant = Applicant(trade="tailor", sector="manufacturing", loan_amount=300000,
+                          is_new_unit=False, age=34)
+    txns = read_statement(SUNITA)
+
+    uploaded = case.build_package(applicant, txns)
+    sample = case.build_package(applicant, txns, statement_is_sample=True)
+
+    assert "not verified" in uploaded.draft_md
+    assert "from bank statement" not in uploaded.draft_md
+    assert json.loads(uploaded.file_json)["statement_provenance"] == "unverified"
+    assert json.loads(sample.file_json)["statement_provenance"] == "sample"
