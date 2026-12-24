@@ -109,6 +109,8 @@ def test_officer_page_locks_with_pin(monkeypatch):
     at.text_input[0].input("2468")
     at.button[0].click().run()
     assert not at.exception and at.dataframe
+
+
 def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
     def script():
         import sys
@@ -118,14 +120,15 @@ def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
         sys.path.insert(0, ".")
 
         st.session_state["lang"] = "en"
-        st.session_state["submission_calls"] = 0
+        st.session_state.setdefault("submission_calls", 0)
 
         class FakeAgent:
             def approve_and_submit(self):
                 st.session_state["submission_calls"] += 1
-                return "CB-TEST"
+                return [{"kind": "submitted", "text": "CB-TEST", "quick": []}]
 
-        from ui.chat import _render_reply
+        from ui.chat import _fingerprint, _render_reply
+        from ui.common import case
 
         package = SimpleNamespace(
             checklist=[],
@@ -133,7 +136,8 @@ def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
             file_json="{}",
             statement_is_sample=True,
         )
-        reply = {"kind": "application", "package": package}
+        reply = {"kind": "application", "package": package,
+                 "case_fingerprint": _fingerprint(case())}
 
         # Simulate the active case having since received a real statement.
         _render_reply(0, reply, FakeAgent())
@@ -147,8 +151,10 @@ def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
     at.button[0].click().run()
 
     assert at.session_state["submission_calls"] == 0
-    assert any("Submission blocked" in e.value for e in at.error)
-@pytest.mark.parametrize("change", ["applicant", "transactions"])
+    assert any("synthetic sample" in e.value for e in at.error)
+
+
+@pytest.mark.parametrize("change", ["unchanged", "applicant", "transactions"])
 def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
     def script(change):
         import sys
@@ -165,12 +171,12 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
 
         st.session_state["lang"] = "en"
         st.session_state["chat"] = []
-        st.session_state["submission_calls"] = 0
+        st.session_state.setdefault("submission_calls", 0)
 
         class FakeAgent:
             def approve_and_submit(self):
                 st.session_state["submission_calls"] += 1
-                return "CB-TEST"
+                return [{"kind": "submitted", "text": "CB-TEST", "quick": []}]
 
         c = CaseState(
             applicant=Applicant(business_name="Original Business"),
@@ -202,7 +208,7 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
 
         if change == "applicant":
             c.applicant.business_name = "Changed Business"
-        else:
+        elif change == "transactions":
             c.txns[0].amount = 2000.0
 
         _render_reply(0, reply, FakeAgent())
@@ -215,5 +221,9 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
     at.checkbox[0].check().run()
     at.button[0].click().run()
 
-    assert at.session_state["submission_calls"] == 0
-    assert any("Submission blocked" in e.value for e in at.error)
+    if change == "unchanged":
+        assert at.session_state["submission_calls"] == 1
+        assert not at.error
+    else:
+        assert at.session_state["submission_calls"] == 0
+        assert any("Submission blocked" in e.value for e in at.error)

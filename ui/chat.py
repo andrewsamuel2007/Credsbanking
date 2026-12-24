@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import copy
+import hashlib
 
 import streamlit as st
 
@@ -22,6 +22,12 @@ def _agent():
     return OfflineAgent(c), "offline"
 
 
+def _fingerprint(c) -> str:
+    """Digest of what a card depends on, so cards don't keep copies of the statement."""
+    state = (c.applicant, c.txns, c.statement_name, c.statement_is_sample, sorted(c.have_docs))
+    return hashlib.sha256(repr(state).encode("utf-8")).hexdigest()
+
+
 def _push(replies: list) -> None:
     """Attach a snapshot of the analysis/package to card replies so old cards don't change later."""
     c = case()
@@ -32,13 +38,7 @@ def _push(replies: list) -> None:
             r["amount"] = c.applicant.loan_amount
         if r["kind"] == "application":
             r["package"] = c.package
-            r["case_snapshot"] = copy.deepcopy((
-                c.applicant,
-                c.txns,
-                c.statement_name,
-                c.statement_is_sample,
-                c.have_docs,
-            ))
+            r["case_fingerprint"] = _fingerprint(c)
         st.session_state.chat.append({"role": "assistant", "reply": r})
 
 
@@ -69,15 +69,7 @@ def _render_reply(i: int, r: dict, agent) -> None:
                 )
                 return None
             c = case()
-            snapshot = r.get("case_snapshot")
-            current_snapshot = (
-                c.applicant,
-                c.txns,
-                c.statement_name,
-                c.statement_is_sample,
-                c.have_docs,
-            )
-            if c.statement_is_sample or snapshot is None or snapshot != current_snapshot:
+            if c.statement_is_sample or r.get("case_fingerprint") != _fingerprint(c):
                 st.error(
                     "Submission blocked: your details or statement changed after this "
                     "application card was made. Generate a new application card."
