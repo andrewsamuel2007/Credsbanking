@@ -259,8 +259,7 @@ class OfflineAgent:
         from .. import store
         from ..case import submission_kwargs
         if self.s.statement_is_sample:
-            return [self._reply("Submission blocked: this uses a sample bank statement. "
-                                "Upload the applicant's real statement first.")]
+            return [self._reply(i18n.section(i18n.supported(self.s.lang), "ui")["blocked_sample"])]
         pkg = build_package(self.s.applicant, self.s.txns, self.s.have_docs,
                             statement_is_sample=self.s.statement_is_sample)
         ref = store.submit(**submission_kwargs(pkg))

@@ -62,18 +62,11 @@ def _render_reply(i: int, r: dict, agent) -> None:
     elif kind == "application" and r.get("package"):
         def submit():
             if r["package"].statement_is_sample:
-                st.error(
-                    "Submission blocked: this application card uses synthetic sample "
-                    "bank transactions. Upload a real statement and generate a new "
-                    "application card before submitting."
-                )
+                st.error(u("blocked_sample"))
                 return None
             c = case()
             if c.statement_is_sample or r.get("case_fingerprint") != _fingerprint(c):
-                st.error(
-                    "Submission blocked: your details or statement changed after this "
-                    "application card was made. Generate a new application card."
-                )
+                st.error(u("blocked_changed"))
                 return None
             replies = agent.offline.approve_and_submit() if hasattr(agent, "offline") else agent.approve_and_submit()
             _push(replies)

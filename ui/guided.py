@@ -13,7 +13,7 @@ from credsbanking.explain import template_summary
 from credsbanking.models import Applicant
 from credsbanking.score import _inr
 from credsbanking.statement import read_statement
-from ui.common import case, lang, md_bold, render_application, render_profile, render_schemes, render_score
+from ui.common import case, lang, md_bold, render_application, render_profile, render_schemes, render_score, u
 from ui.common import t as texts
 
 SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_statement_sunita.csv"
@@ -162,11 +162,7 @@ def render() -> None:
 
         def submit():
             if c.statement_is_sample:
-                st.error(
-                    "Submission blocked: this application uses synthetic sample "
-                    "bank transactions. Upload the applicant's real bank statement "
-                    "before submitting."
-                )
+                st.error(u("blocked_sample"))
                 return None
             ref = store.submit(**submission_kwargs(pkg))
             c.submitted_ref = ref

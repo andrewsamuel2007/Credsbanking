@@ -227,3 +227,42 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
     else:
         assert at.session_state["submission_calls"] == 0
         assert any("Submission blocked" in e.value for e in at.error)
+
+
+def test_guided_sample_application_is_blocked(tmp_path, monkeypatch):
+    monkeypatch.setenv("CREDSBANKING_DB", str(tmp_path / "guided.db"))
+
+    def script():
+        import sys
+
+        import streamlit as st
+        sys.path.insert(0, ".")
+
+        from credsbanking.agent.offline import CaseState
+        from credsbanking.models import Applicant
+        from credsbanking.statement import read_statement
+        from ui import guided
+
+        st.session_state.setdefault("lang", "en")
+        st.session_state.setdefault("_pages", {})
+        st.session_state.setdefault("g_consent", True)
+        st.session_state.setdefault("g_step", 5)
+        st.session_state.setdefault("case", CaseState(
+            applicant=Applicant(business_name="Sunita Tailoring Works", owner_name="Sunita", trade="tailor",
+                                sector="manufacturing", loan_amount=300000, is_new_unit=False, age=34),
+            txns=read_statement(guided.SAMPLE),
+            statement_is_sample=True,
+        ))
+        guided.render()
+
+    at = AppTest.from_function(script, default_timeout=60).run()
+    assert not at.exception, at.exception
+
+    at.checkbox[0].check().run()
+    at.button[0].click().run()
+
+    from credsbanking import store
+
+    assert not at.exception, at.exception
+    assert any("synthetic sample" in e.value for e in at.error)
+    assert store.list_all() == []
