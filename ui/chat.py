@@ -36,6 +36,8 @@ def _push(replies: list) -> None:
         if r["kind"] in ("profile", "schemes", "score"):
             r["analysis"] = c.analysis
             r["amount"] = c.applicant.loan_amount
+        if r["kind"] == "submitted":
+            r["ref"] = c.submitted_ref
         if r["kind"] == "application":
             r["package"] = c.package
             r["case_fingerprint"] = _fingerprint(c)
@@ -58,7 +60,11 @@ def _render_reply(i: int, r: dict, agent) -> None:
         render_score(r["analysis"].score)
     elif kind == "submitted":
         if st.button("📦 " + u("nav_track"), key=f"trk{i}"):
-            st.switch_page(st.session_state["_pages"]["track"])
+            if r.get("ref"):
+                case().submitted_ref = r["ref"]  # this confirmation's own reference
+            page = st.session_state.get("_pages", {}).get("track")
+            if page:
+                st.switch_page(page)
     elif kind == "application" and r.get("package"):
         def submit():
             if r["package"].statement_is_sample:

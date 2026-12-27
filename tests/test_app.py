@@ -361,7 +361,30 @@ def test_guided_receipt_survives_a_new_day_and_drives_tracking(tmp_path, monkeyp
     at.button[0].click().run()
     assert at.session_state["case"].submitted_ref != first
 
+    second = at.session_state["case"].submitted_ref
     at.session_state["case"].applicant.business_name = "First"
     at.run()
+    assert at.session_state["case"].submitted_ref == second  # viewing changes nothing
+    next(b for b in at.button if b.key.startswith("trkr_")).click().run()
     assert at.session_state["case"].submitted_ref == first
     assert len(store.list_all()) == 2
+
+
+def test_chat_track_button_opens_its_own_reference():
+    def script():
+        import sys
+
+        import streamlit as st
+        sys.path.insert(0, ".")
+
+        from credsbanking.agent.offline import CaseState
+        from ui.chat import _render_reply
+
+        st.session_state.setdefault("lang", "en")
+        st.session_state.setdefault("case", CaseState(submitted_ref="CB-LATER"))
+        _render_reply(0, {"kind": "submitted", "text": "", "ref": "CB-MINE"}, None)
+
+    at = AppTest.from_function(script).run()
+    at.button[0].click().run()
+    assert not at.exception, at.exception
+    assert at.session_state["case"].submitted_ref == "CB-MINE"

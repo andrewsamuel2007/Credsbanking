@@ -227,9 +227,12 @@ def render_application(pkg, key: str, on_submit) -> None:
     sent_key = f"sent_{key}_{draft_id}"
     if st.session_state.get(sent_key):
         ref, draft_md, file_json = st.session_state[sent_key]  # exactly what was sent
-        if key == "guided":
-            case().submitted_ref = ref  # Track opens the receipt on screen
         st.success(u("sent").format(ref=ref))
+        if st.button("\U0001F4E6 " + u("nav_track"), key=f"trkr_{key}_{draft_id}"):
+            case().submitted_ref = ref  # only a click changes what Track opens
+            page = st.session_state.get("_pages", {}).get("track")
+            if page:
+                st.switch_page(page)
         c1, c2 = st.columns(2)
         c1.download_button(u("dl_md"), draft_md, file_name="credsbanking_application.md", key=f"dlm_{key}", width="stretch")
         c2.download_button(u("dl_json"), file_json, file_name="credsbanking_loan_file.json", key=f"dlj_{key}", width="stretch")
