@@ -310,3 +310,58 @@ def test_guided_receipt_does_not_carry_over_to_a_new_draft(tmp_path, monkeypatch
     at.button[0].click().run()
     assert any("synthetic sample" in e.value for e in at.error)
     assert len(store.list_all()) == 1
+
+
+def test_guided_receipt_survives_a_new_day_and_drives_tracking(tmp_path, monkeypatch):
+    from datetime import date
+
+    from credsbanking import application, store
+
+    monkeypatch.setenv("CREDSBANKING_DB", str(tmp_path / "day.db"))
+
+    def script():
+        import sys
+
+        import streamlit as st
+        sys.path.insert(0, ".")
+
+        from credsbanking.agent.offline import CaseState
+        from credsbanking.models import Applicant
+        from credsbanking.statement import read_statement
+        from ui import guided
+
+        st.session_state.setdefault("lang", "en")
+        st.session_state.setdefault("_pages", {})
+        st.session_state.setdefault("g_consent", True)
+        st.session_state.setdefault("g_step", 5)
+        st.session_state.setdefault("case", CaseState(
+            applicant=Applicant(business_name="First", owner_name="Test", trade="tailor",
+                                sector="manufacturing", loan_amount=300000, is_new_unit=False, age=34),
+            txns=read_statement(guided.SAMPLE),  # stands in for an uploaded statement
+        ))
+        guided.render()
+
+    class LaterDate(date):
+        @classmethod
+        def today(cls):
+            return cls(2099, 1, 1)
+
+    at = AppTest.from_function(script, default_timeout=60).run()
+    at.checkbox[0].check().run()
+    at.button[0].click().run()
+    first = at.session_state["case"].submitted_ref
+
+    monkeypatch.setattr(application, "date", LaterDate)
+    at.run()
+    assert any(first in s.value for s in at.success)
+
+    at.session_state["case"].applicant.business_name = "Second"
+    at.run()
+    at.checkbox[0].check().run()
+    at.button[0].click().run()
+    assert at.session_state["case"].submitted_ref != first
+
+    at.session_state["case"].applicant.business_name = "First"
+    at.run()
+    assert at.session_state["case"].submitted_ref == first
+    assert len(store.list_all()) == 2
