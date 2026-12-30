@@ -221,7 +221,7 @@ credsbanking api --reload          # interactive docs at http://localhost:8000/d
 | `POST /v1/eligibility` | Cited scheme results and a cheapest-first plan for an applicant |
 | `POST /v1/statements/parse` | Read a CSV/PDF statement (in memory, not stored) into transactions and a cash-flow profile |
 | `POST /v1/analyze` | Profile + scheme results + plan + explainable readiness score |
-| `POST /v1/applications` | Send a file to the bank queue. **Refused unless `owner_approved: true`** |
+| `POST /v1/applications` | Send a file to the bank queue. **Refused unless `owner_approved: true`**. `statement_is_sample` is required, and `true` is refused. The flag is your declaration: statements are not verified |
 | `GET /v1/applications/{ref}` | Owner-side tracking: status, officer note, timeline |
 | `GET/PATCH /v1/officer/applications…` | Officer queue and status updates. Off unless `CREDSBANKING_OFFICER_TOKEN` is set; send `Authorization: Bearer <token>` |
 
