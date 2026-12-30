@@ -154,11 +154,10 @@ def test_old_sample_chat_card_cannot_submit_after_real_statement_replacement():
     assert any("synthetic sample" in e.value for e in at.error)
 
 
-@pytest.mark.parametrize("change", ["unchanged", "applicant", "transactions"])
+@pytest.mark.parametrize("change", ["unchanged", "applicant", "transactions", "stale_draft"])
 def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
     def script(change):
         import sys
-        from types import SimpleNamespace
 
         import streamlit as st
         sys.path.insert(0, ".")
@@ -166,6 +165,7 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
         from datetime import date
 
         from credsbanking.agent.offline import CaseState
+        from credsbanking.case import build_package
         from credsbanking.models import Applicant, Transaction
         from ui.chat import _push, _render_reply
 
@@ -179,7 +179,8 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
                 return [{"kind": "submitted", "text": "CB-TEST", "quick": []}]
 
         c = CaseState(
-            applicant=Applicant(business_name="Original Business"),
+            applicant=Applicant(business_name="Original Business", trade="tailor", sector="manufacturing",
+                                loan_amount=300000, is_new_unit=False, age=34),
             txns=[
                 Transaction(
                     date=date(2026, 12, 1),
@@ -195,13 +196,9 @@ def test_old_genuine_chat_card_cannot_submit_after_case_changes(change):
         )
         st.session_state.case = c
 
-        package = SimpleNamespace(
-            checklist=[],
-            draft_md="Application",
-            file_json="{}",
-            statement_is_sample=False,
-        )
-        c.package = package
+        c.package = build_package(c.applicant, c.txns, c.have_docs)
+        if change == "stale_draft":  # changed after drafting, before the card appears
+            c.applicant.business_name = "Changed Business"
 
         _push([{"kind": "application"}])
         reply = st.session_state.chat[0]["reply"]

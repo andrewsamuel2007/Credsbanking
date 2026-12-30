@@ -8,8 +8,19 @@ import streamlit as st
 
 from credsbanking.agent.claude_agent import ClaudeAgent
 from credsbanking.agent.offline import OfflineAgent
+from credsbanking.case import build_package
 from credsbanking.documents import read_quotation_image, read_statement_file
-from ui.common import api_key, case, lang, render_application, render_profile, render_schemes, render_score, u
+from ui.common import (
+    _draft_id,
+    api_key,
+    case,
+    lang,
+    render_application,
+    render_profile,
+    render_schemes,
+    render_score,
+    u,
+)
 from ui.common import t as texts
 
 
@@ -71,7 +82,10 @@ def _render_reply(i: int, r: dict, agent) -> None:
                 st.error(u("blocked_sample"))
                 return None
             c = case()
-            if c.statement_is_sample or r.get("case_fingerprint") != _fingerprint(c):
+            if (c.statement_is_sample or r.get("case_fingerprint") != _fingerprint(c)
+                    # the card's draft itself may predate a change made in the same reply
+                    or _draft_id(r["package"]) != _draft_id(build_package(
+                        c.applicant, c.txns, c.have_docs, statement_is_sample=c.statement_is_sample))):
                 st.error(u("blocked_changed"))
                 return None
             replies = agent.offline.approve_and_submit() if hasattr(agent, "offline") else agent.approve_and_submit()
